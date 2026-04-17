@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Life Analyzer</title>
+    <style>
+        :root {
+            --neon-cyan: #00f2ff;
+            --bg-black: #080808;
+            --card-gray: #121212;
+        }
+
+        body {
+            background-color: var(--bg-black);
+            color: #ffffff;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            margin: 0;
+        }
+
+        /* Animasi Transisi */
+        .fade-in {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 1s ease-out;
+        }
+
+        .visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        header { text-align: center; margin-bottom: 40px; }
+        h1 { font-size: 2.8rem; margin: 0; color: var(--neon-cyan); text-shadow: 0 0 20px rgba(0, 242, 255, 0.5); }
+        .subtitle { color: #888; margin-top: 10px; font-size: 1.1rem; }
+
+        .survey-card {
+            background: var(--card-gray);
+            border: 1px solid #222;
+            padding: 35px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 700px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.9);
+        }
+
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 15px 5px; }
+        
+        label { 
+            display: block; 
+            font-size: 0.75rem; 
+            color: var(--neon-cyan); 
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 1.5px;
+        }
+
+        input, textarea {
+            width: 100%;
+            background: #1d1d1d;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 12px;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            transition: 0.3s;
+        }
+
+        input:focus, textarea:focus { border-color: var(--neon-cyan); outline: none; background: #252525; }
+
+        /* Grid untuk Makan */
+        .makan-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+        }
+
+        button {
+            width: 100%;
+            padding: 18px;
+            margin-top: 30px;
+            background: var(--neon-cyan);
+            color: #000;
+            border: none;
+            border-radius: 12px;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: 0.4s;
+            text-transform: uppercase;
+        }
+
+        button:hover { 
+            transform: translateY(-3px); 
+            box-shadow: 0 10px 25px rgba(0, 242, 255, 0.4);
+            filter: brightness(1.1);
+        }
+
+        /* AI Output Area */
+        #ai-panel {
+            margin-top: 40px;
+            width: 100%;
+            max-width: 700px;
+            display: none;
+            background: #000;
+            border: 1px solid var(--neon-cyan);
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        .ai-header {
+            background: rgba(0, 242, 255, 0.15);
+            padding: 12px 20px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            color: var(--neon-cyan);
+            border-bottom: 1px solid var(--neon-cyan);
+        }
+
+        .ai-content { padding: 25px; line-height: 1.8; font-size: 1.1rem; color: #e0e0e0; }
+        strong { color: var(--neon-cyan); }
+    </style>
+</head>
+<body>
+
+    <header class="fade-in" id="header-text">
+        <h1>Selamat Pagi</h1>
+        <p class="subtitle">Isi survei berikut untuk mendapatkan saran</p>
+    </header>
+
+    <div class="survey-card fade-in" id="main-card">
+        <form id="aiForm">
+            <table>
+                <tr>
+                    <td colspan="3">
+                        <label>Waktu Istirahat (Tidur & Bangun)</label>
+                        <div class="makan-grid">
+                            <input type="time" id="tidur" required>
+                            <input type="time" id="bangun" required>
+                            <div style="font-size: 0.7rem; color: #555; align-self: center;">SISTEM MONITORING</div>
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="3">
+                        <label>Keberangkatan (Sekolah/Kerja)</label>
+                        <input type="time" id="berangkat">
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="3">
+                        <label>Jadwal Makan (Pagi | Siang | Malam)</label>
+                        <div class="makan-grid">
+                            <input type="time" id="makan_pagi" required>
+                            <input type="time" id="makan_siang" required>
+                            <input type="time" id="makan_malam" required>
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="3">
+                        <label>Apakah anda pernah mengalami sebuah kesulitan?</label>
+                        <textarea id="masalah" rows="3" placeholder="Ceritakan masalahmu..."></textarea>
+                    </td>
+                </tr>
+            </table>
+            <button type="button" onclick="jalankanAI()">DAPATKAN SARAN</button>
+        </form>
+    </div>
+
+    <div id="ai-panel">
+        <div class="ai-header">> NEURAL_LOG_PROCESSOR... ONLINE</div>
+        <div class="ai-content" id="ai-text"></div>
+    </div>
+
+    <script>
+        // Animasi muncul berurutan
+        window.onload = () => {
+            setTimeout(() => document.getElementById('header-text').classList.add('visible'), 200);
+            setTimeout(() => document.getElementById('main-card').classList.add('visible'), 600);
+        };
+
+        function jalankanAI() {
+            const tidur = document.getElementById('tidur').value;
+            const bangun = document.getElementById('bangun').value;
+            const pagi = document.getElementById('makan_pagi').value;
+            const siang = document.getElementById('makan_siang').value;
+            const malam = document.getElementById('makan_malam').value;
+            const masalah = document.getElementById('masalah').value.toLowerCase();
+
+            let analisis = "";
+
+            // 1. Analisis Tidur
+            const t = new Date(`2024-01-01 ${tidur}`);
+            let b = new Date(`2024-01-01 ${bangun}`);
+            if (b < t) b.setDate(b.getDate() + 1);
+            const durasi = (b - t) / (1000 * 60 * 60);
+
+            if (durasi < 6) {
+                analisis += "⚠️ <strong>Analisis Vital:</strong> Durasi tidurmu hanya " + durasi.toFixed(1) + " jam. Secara biologis, ini akan membuatmu mudah cemas hari ini. <br><br>";
+            } else {
+                analisis += "✅ <strong>Analisis Vital:</strong> Istirahatmu cukup (" + durasi.toFixed(1) + " jam). Mesin kognitifmu siap bekerja maksimal. <br><br>";
+            }
+
+            // 2. Analisis Makan (Logika Baru)
+            const jamSiang = parseInt(siang.split(':')[0]);
+            const jamMalam = parseInt(malam.split(':')[0]);
+
+            if (pagi > "09:00") {
+                analisis += "🍴 <strong>Nutrisi:</strong> Sarapan lewat jam 9 pagi? Itu hampir mendekati makan siang. Metabolisme tubuhmu bisa bingung. <br><br>";
+            }
+            if ((jamMalam - jamSiang) > 7) {
+                analisis += "🍴 <strong>Nutrisi:</strong> Jarak makan siang ke makan malam terlalu jauh (" + (jamMalam - jamSiang) + " jam). Hati-hati dengan asam lambung atau penurunan energi di sore hari. <br><br>";
+            } else {
+                analisis += "🍴 <strong>Nutrisi:</strong> Pola makanmu terlihat teratur. Konsistensi adalah kunci kesehatan jangka panjang. <br><br>";
+            }
+
+            // 3. Analisis Masalah (Contextual)
+            if (masalah.includes("coding") || masalah.includes("belajar") || masalah.includes("tugas")) {
+                analisis += "🧠 <strong>Saran AI:</strong> Untuk masalah teknis/belajar, gunakan teknik Pomodoro. Fokus 25 menit, istirahat 5 menit. Jangan paksa otakmu bekerja seperti mesin tanpa henti. <br><br>";
+            } else if (masalah.includes("orang") || masalah.includes("dia") || masalah.includes("teman")) {
+                analisis += "🧠 <strong>Saran AI:</strong> Hubungan antar manusia memang kompleks. Jangan habiskan energimu untuk variabel yang tidak bisa kamu kontrol. Fokuslah pada responmu sendiri. <br><br>";
+            } else if (masalah.length < 5) {
+                analisis += "🧠 <strong>Saran AI:</strong> Sepertinya hari ini cukup tenang. Gunakan waktu luangmu untuk mempelajari hal baru, mungkin Cyber Security? <br><br>";
+            } else {
+                analisis += "🧠 <strong>Saran :</strong> 'Kesulitan adalah pupuk bagi pertumbuhan'. Hadapi masalahmu satu per satu, jangan dilihat sebagai beban besar sekaligus. <br><br>";
+            }
+
+            analisis += "---<br><strong>Rekomendasi Akhir:</strong> Ambil jeda 10 menit untuk meditasi atau sekadar menjauh dari layar.";
+
+            // Tampilkan Panel dan Jalankan Animasi Ketik
+            const panel = document.getElementById('ai-panel');
+            const output = document.getElementById('ai-text');
+            panel.style.display = 'block';
+            output.innerHTML = "";
+            panel.scrollIntoView({ behavior: 'smooth' });
+
+            let i = 0;
+            function typeWriter() {
+                if (i < analisis.length) {
+                    if (analisis.charAt(i) === '<') {
+                        let tagEnd = analisis.indexOf('>', i);
+                        output.innerHTML += analisis.substring(i, tagEnd + 1);
+                        i = tagEnd + 1;
+                    } else {
+                        output.innerHTML += analisis.charAt(i);
+                        i++;
+                    }
+                    setTimeout(typeWriter, 10);
+                }
+            }
+            typeWriter();
+        }
+    </script>
+</body>
+  </html>
+  
